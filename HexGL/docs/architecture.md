@@ -25,7 +25,7 @@
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | **Seul point d'entrée du jeu.** Contient le DOM des écrans (`#step-1` à `#step-5`, `#credits`), charge 32 scripts dans un ordre fixe, termine par `launch.js` |
+| `index.html` | **Seul point d'entrée du jeu.** Contient le DOM des écrans (`#step-1` à `#step-5`, `#credits`), charge 33 scripts dans un ordre fixe (dont `branding.js` juste avant `launch.js`), termine par `launch.js` |
 | `launch.js` (généré depuis `launch.coffee`) | Amorçage : menu, lecture des paramètres d'URL, détection WebGL, instanciation de `bkcore.hexgl.HexGL` |
 | `formation/tests/index.html` | Page de tests QUnit (charge uniquement `bkcore.coffee/Utils.js`) |
 | `bkcore.coffee/tests.html` | Ancienne page « CoffeeScript Tests » : charge `Timer.js`, `ImageData.js`, `Three.r53.js`, sans aucune assertion |
@@ -38,8 +38,9 @@
 
 ```
 index.html
-  └─ <script> x32 (libs → bkcore.coffee → bkcore/threejs → Audio → bkcore/hexgl → tracks → HexGL → launch.js)
+  └─ <script> x33 (libs → bkcore.coffee → bkcore/threejs → Audio → bkcore/hexgl → tracks → HexGL → branding.js → launch.js)
        └─ bkcore/Audio.js s'exécute dès le chargement : bkcore.Audio.init() crée un AudioContext
+       └─ branding.js applique `window.BRANDING` au chargement : variables CSS sur <html>, titre et og:title, nom, message, logo (#brand-*) ; si le logo échoue, son nom en texte prend le relais
 launch.js
   1. Lit les paramètres d'URL controlType / quality / hud / godmode via bkcore.Utils.getURLParameter
      (défauts : controlType = 0 ou 1 si tactile, quality = 3, hud = 1, godmode = 0)
@@ -130,7 +131,8 @@ Boucle par frame (`RenderManager.renderCurrent` → callback de la scène "game"
 | `geometries/` | Modèles Three.js au format JSON (vaisseau feisar, booster, piste, gratte-ciels, bannière, bonus) | 10 fichiers, 1,4 Mo |
 | `audio/` | `bg`, `boost`, `crash`, `destroyed`, `wind` (`.ogg`) + `LICENSE` | 2,1 Mo |
 | `replays/cityscape-casual/bkcore.replay.json` | Données de replay (non référencées par le code chargé) | 612 Ko |
-| `css/` | `multi.css`, `fonts.css`, `touchcontroller.css`, police BebasNeue, `help-0..3.png`, images mobile, `title.png`, `bg.jpg` | — |
+| `css/` | `multi.css`, `fonts.css`, `touchcontroller.css`, police BebasNeue, `help-0..3.png`, images mobile, `title.png` (plus utilisé par l'accueil depuis le branding ACME), `bg.jpg` | — |
+| `formation/identite/logo.png` | Logo ACME, chargé à l'exécution par `branding.js` (repli texte « ACME » si absent) | 363 Ko |
 | `package.zip` | Archive Firefox OS (161 entrées) | 3,1 Mo |
 
 Les cartes `collision.png` / `height.png` sont lues pixel par pixel : collisions = canal rouge, checkpoints = pixels `r=255, g=255, b<250` (la valeur de `b` est l'index du checkpoint), avec un ratio `2048 / 6000` entre coordonnées monde et pixels.
@@ -142,6 +144,7 @@ Les cartes `collision.png` / `height.png` sont lues pixel par pixel : collisions
 | `formation/tests/` | `index.html`, `browser-tests.js`, `vendor/qunit-2.26.0.*`, `ci-chrome.sh`, `ci-chrome.bat`, `README.md` |
 | `formation/identite/` | Charte graphique ACME (PDF) et logo |
 | `formation/tickets/company-event.md` | Ticket de formation |
+| `work/001-company-event-acme/` | Spec et plan de la personnalisation ACME (le plan décrit l'état avant l'étape 2 : le code fait foi) |
 | `.claude/skills/run-hexgl/` | Skill de lancement / pilotage headless (non versionné à ce jour) |
 
 ---
@@ -167,6 +170,10 @@ Les cartes `collision.png` / `height.png` sont lues pixel par pixel : collisions
 | Qualité / plateforme | Les commentaires « desktop / mobile + qualité » ont été rabattus sur une échelle 0-3 ; la logique est dispersée en `if(quality > 2)`, `< 2`, `> 0` dans plusieurs fichiers |
 | Détection de checkpoints et collisions par pixel | Dépend de la précision de PNG exacts (`collision.png`, `height.png`) et d'un ratio codé en dur à trois endroits |
 | Distribution FFOS / AppCache | `cache.appcache`, `manifest.webapp`, `package.zip` décrivent une version figée de 2013 ; AppCache n'est plus supporté par les navigateurs actuels |
+| Identité ACME (`branding.js`) | La palette existe en double : `window.BRANDING.palette` (JS) et `:root` de `css/multi.css` (repli si le JS ne charge pas). Les deux doivent être modifiés ensemble. |
+| Menu d'accueil | `#start`, `#menu div:hover` et la couleur de base du menu restent en couleurs HexGL (orange, bleu) tant que l'étape 3 du plan ACME n'est pas faite. |
+| Titre d'onglet et `og:title` | Posés par JavaScript : un crawler ou un partage ne voit que la valeur statique de `index.html` (« HexGL by BKcore »). |
+| Accueil sur mobile (390×844) | Bande blanche d'environ 5 px en bas, observée en capture ; non résolue, probablement liée à l'animation `animbg` de `#global`. |
 | Licence | `README.md` et `LICENSE` : MIT ; en-têtes de `bkcore/hexgl/*.js` : Creative Commons BY-NC 3.0 |
 
 ---
@@ -180,6 +187,7 @@ Les cartes `collision.png` / `height.png` sont lues pixel par pixel : collisions
 - `QUnit.done` écrit `data-test-status="pass"` sur `<html>` seulement si **0 échec et au moins 4 tests**, plus `data-test-count` / `data-test-failures`.
 - `ci-chrome.sh` : Chrome / Chromium / Edge headless, `file://`, `--dump-dom --virtual-time-budget=5000`, lit l'attribut de statut. Codes : 0 réussis, 1 échoués, 2 impossibles (rapport `rapport_erreur.html`). Exécuté avec succès dans cet environnement (`STATUT=TESTS_REUSSIS CODE=0`).
 - Aucun workflow CI actif à la racine du dépôt : les fichiers `.github/workflows/*.yml` n'existent que dans les dossiers `etapes*/` de la formation.
+- Les tests ne figent ni logo, ni couleurs, ni textes d'habillage (`CLAUDE.md`). La page d'accueil se capture en `file://` (sans textures) ; la course exige HTTP.
 
 ### 5.2 Candidats testables dans ce cadre (navigateur, sans WebGL)
 
